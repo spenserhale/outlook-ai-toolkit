@@ -3,7 +3,7 @@
 Notable changes to the outlook-ai-toolkit CLI, SDK and MCP server. Release
 notes on GitHub summarise each version; this file records the details.
 
-## Unreleased
+## 0.1.2 — 2026-12-01
 
 ### Security
 
@@ -18,6 +18,12 @@ notes on GitHub summarise each version; this file records the details.
   default profile.
 - The sign-in browser is now launched without a shell, so no part of the
   sign-in URL can be interpreted as a command.
+
+### Fixed
+
+- Release builds install from a lockfile that matches the manifests again;
+  `@types/bun` is pinned to a range instead of `latest`, which had broken
+  `bun install --frozen-lockfile`.
 
 ### Changed (breaking)
 

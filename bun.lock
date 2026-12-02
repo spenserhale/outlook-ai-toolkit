@@ -5,23 +5,23 @@
     "": {
       "name": "outlook-toolkit",
       "devDependencies": {
-        "@types/bun": "latest",
+        "@types/bun": "^1.3.14",
         "typescript": "^5.7.0",
       },
     },
     "packages/cli": {
       "name": "@outlook-toolkit/cli",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "bin": {
         "outlook": "src/bin.ts",
+        "omail": "src/omail.ts",
       },
       "dependencies": {
         "@outlook-toolkit/sdk": "workspace:*",
         "@stricli/core": "^1.0.0",
-        "@toon-format/toon": "^2.1.0",
       },
       "devDependencies": {
-        "@types/bun": "latest",
+        "@types/bun": "^1.3.14",
         "typescript": "^5.7.0",
       },
     },
@@ -34,7 +34,7 @@
         "zod": "^3.24.0",
       },
       "devDependencies": {
-        "@types/bun": "latest",
+        "@types/bun": "^1.3.14",
         "typescript": "^5.7.0",
       },
     },
@@ -49,7 +49,7 @@
         "zod": "^3.24.0",
       },
       "devDependencies": {
-        "@types/bun": "latest",
+        "@types/bun": "^1.3.14",
         "@types/html-to-text": "^9.0.4",
         "@types/turndown": "^5.0.5",
         "typescript": "^5.7.0",
