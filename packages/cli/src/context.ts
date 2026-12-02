@@ -1,6 +1,8 @@
 import {
   resolveConfig,
+  readSetting,
   ProfileStore,
+  OutlookConfigError,
   type OutlookConfig,
 } from "@outlook-toolkit/sdk";
 
@@ -17,18 +19,20 @@ export interface CliContext {
 
 /**
  * Resolve which account to act as, in priority order:
- *   1. an explicit `--profile` / `OUTLOOK_PROFILE`
- *   2. `OUTLOOK_CLIENT_ID` / `OUTLOOK_TENANT_ID` from the environment or a .env file
+ *   1. an explicit `--profile`, then `OUTLOOK_PROFILE` (environment, or `.env` in the working folder)
+ *   2. `OUTLOOK_CLIENT_ID` / `OUTLOOK_TENANT_ID` (environment, or `.env` in the working folder)
  *   3. the saved "default" profile (created by `outlook login`)
  *
  * Returns `null` when nothing is configured yet (so callers can offer setup).
  * Exits (code 3) when a profile is explicitly named but doesn't exist.
+ * Throws OutlookConfigError (exit code 3) when a setting is present but invalid,
+ * instead of silently falling back to another account.
  */
 export async function loadContext(
   profile?: string,
   store: ProfileStore = new ProfileStore()
 ): Promise<CliContext | null> {
-  const profileName = profile ?? process.env.OUTLOOK_PROFILE;
+  const profileName = profile ?? readSetting("OUTLOOK_PROFILE")?.value;
 
   if (profileName) {
     const p = await store.get(profileName);
@@ -44,7 +48,9 @@ export async function loadContext(
   try {
     const config = resolveConfig();
     return { config, tokenKey: config.clientId };
-  } catch {
+  } catch (err) {
+    // A present-but-invalid setting must stop here, not fall back silently.
+    if (err instanceof OutlookConfigError && err.code === "CONFIG_INVALID") throw err;
     // No env/.env config — fall back to the saved default profile below.
   }
 

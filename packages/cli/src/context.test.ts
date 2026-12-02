@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ProfileStore } from "@outlook-toolkit/sdk";
+import { ProfileStore, OutlookConfigError } from "@outlook-toolkit/sdk";
 import { loadContext, DEFAULT_PROFILE } from "./context.js";
 
 // NOTE: bun's os.homedir() ignores process.env.HOME, so we cannot isolate the
@@ -56,10 +56,10 @@ describe("loadContext", () => {
   });
 
   it("resolves an explicitly named profile", async () => {
-    await store.save("work", { clientId: "cid-work", tenantId: "guid-123" });
+    await store.save("work", { clientId: "cid-work", tenantId: "11111111-2222-3333-4444-555555555555" });
     const ctx = await loadContext("work", store);
     expect(ctx?.config.clientId).toBe("cid-work");
-    expect(ctx?.config.tenantId).toBe("guid-123");
+    expect(ctx?.config.tenantId).toBe("11111111-2222-3333-4444-555555555555");
     expect(ctx?.tokenKey).toBe("work");
     expect(ctx?.profileName).toBe("work");
   });
@@ -70,5 +70,44 @@ describe("loadContext", () => {
     const ctx = await loadContext(undefined, store);
     expect(ctx?.tokenKey).toBe("personal");
     expect(ctx?.profileName).toBe("personal");
+  });
+
+  describe("with a working folder", () => {
+    const origCwd = process.cwd();
+    let work: string;
+
+    beforeEach(() => {
+      work = join(dir, "work", "child");
+      mkdirSync(work, { recursive: true });
+      process.chdir(work);
+    });
+
+    afterEach(() => {
+      process.chdir(origCwd);
+    });
+
+    it("reads OUTLOOK_PROFILE from .env in the working folder", async () => {
+      await store.save("personal", { clientId: "cid-personal", tenantId: "consumers" });
+      writeFileSync(join(work, ".env"), "OUTLOOK_PROFILE=personal\n");
+      const ctx = await loadContext(undefined, store);
+      expect(ctx?.profileName).toBe("personal");
+    });
+
+    it("ignores a .env in a parent folder", async () => {
+      writeFileSync(join(dir, "work", ".env"), "OUTLOOK_CLIENT_ID=parent\nOUTLOOK_TENANT_ID=consumers\n");
+      expect(await loadContext(undefined, store)).toBeNull();
+    });
+
+    it("stops on an invalid .env tenant even without a client ID", async () => {
+      await store.save(DEFAULT_PROFILE, { clientId: "cid-default", tenantId: "consumers" });
+      writeFileSync(join(work, ".env"), "OUTLOOK_TENANT_ID=$(touch /tmp/x)\n");
+      await expect(loadContext(undefined, store)).rejects.toBeInstanceOf(OutlookConfigError);
+    });
+
+    it("stops on an invalid .env tenant instead of falling back to the default profile", async () => {
+      await store.save(DEFAULT_PROFILE, { clientId: "cid-default", tenantId: "consumers" });
+      writeFileSync(join(work, ".env"), "OUTLOOK_CLIENT_ID=abc\nOUTLOOK_TENANT_ID=$(touch /tmp/x)\n");
+      await expect(loadContext(undefined, store)).rejects.toBeInstanceOf(OutlookConfigError);
+    });
   });
 });

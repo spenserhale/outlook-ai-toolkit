@@ -1,5 +1,17 @@
 // Config
-export { resolveConfig, resolveAuthority, SCOPES, GRAPH_BASE_URL, AUTH_BASE_URL } from "./config.js";
+export {
+  resolveConfig,
+  resolveAuthority,
+  isValidTenantId,
+  readLocalDotenv,
+  readSetting,
+  DOTENV_KEYS,
+  TENANT_ID_HELP,
+  SCOPES,
+  GRAPH_BASE_URL,
+  AUTH_BASE_URL,
+} from "./config.js";
+export type { Setting, SettingSource, DotenvKey } from "./config.js";
 
 // Types
 export type {
@@ -78,6 +90,7 @@ export {
   generateState,
   buildAuthorizationUrl,
 } from "./auth.js";
+export { openUrl, browserCommand } from "./browser.js";
 
 // Token + Profile storage
 export { TokenStore } from "./token-store.js";

@@ -20,8 +20,9 @@ async function getMailClient(): Promise<MailClient> {
     config = resolveConfig();
   } catch (err) {
     if (err instanceof OutlookConfigError) {
+      if (err.code === "CONFIG_INVALID") throw new Error(err.message);
       throw new Error(
-        "Outlook not configured. Set OUTLOOK_CLIENT_ID and OUTLOOK_TENANT_ID environment variables."
+        "Outlook not configured. Set OUTLOOK_CLIENT_ID and OUTLOOK_TENANT_ID in this server's env block (or in a .env file in its working folder), then sign in once from a terminal with the same values: OUTLOOK_CLIENT_ID=<id> OUTLOOK_TENANT_ID=<tenant> outlook login"
       );
     }
     throw err;

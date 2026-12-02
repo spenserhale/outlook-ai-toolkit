@@ -26,8 +26,10 @@ export async function performLogin(ctx: CliContext): Promise<void> {
 async function guidedSetup(profileName: string): Promise<CliContext> {
   if (!isInteractive()) {
     console.error("error: no account configured (exit code 3).");
-    console.error("Set OUTLOOK_CLIENT_ID (and OUTLOOK_TENANT_ID), or run `outlook login` in an");
-    console.error("interactive terminal to set one up.");
+    console.error("Recommended: run `outlook login` in an interactive terminal; tokens are kept");
+    console.error("encrypted, with the key in the OS keychain where available.");
+    console.error("Or put OUTLOOK_CLIENT_ID and OUTLOOK_TENANT_ID in a .env file in the current");
+    console.error("folder, or export them in the environment.");
     console.error("You need a free Azure app Client ID — see the README 'Azure App Registration'.");
     process.exit(3);
   }

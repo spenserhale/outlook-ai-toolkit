@@ -48,10 +48,15 @@ jobs:
           bun build ./src/bin.ts \
             --compile \
             --no-compile-autoload-bunfig \
+            --no-compile-autoload-dotenv \
             --minify \
             --sourcemap \
             --target=${{ matrix.target }} \
             --outfile ./dist/${{ matrix.asset }}
+
+      - name: Check binary ignores a hostile bunfig.toml and .env
+        if: matrix.target == 'bun-linux-x64'
+        run: ./scripts/check-binary-isolation.sh packages/cli/dist/${{ matrix.asset }}
 
       - name: Generate checksum
         working-directory: packages/cli/dist

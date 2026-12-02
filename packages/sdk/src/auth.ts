@@ -1,8 +1,8 @@
 import { createServer } from "node:http";
 import { randomBytes, createHash } from "node:crypto";
-import { exec } from "node:child_process";
 import { SCOPES, GRAPH_BASE_URL, resolveAuthority } from "./config.js";
 import { OutlookAuthError } from "./errors.js";
+import { openUrl } from "./browser.js";
 import type { OutlookConfig, TokenData, AuthStatus } from "./types.js";
 
 const REFRESH_THRESHOLD_MS = 55 * 60 * 1000; // refresh 55 min before expiry
@@ -191,13 +191,7 @@ async function fetchUserEmail(accessToken: string): Promise<string> {
 }
 
 function openBrowserDefault(url: string): void {
-  const cmd =
-    process.platform === "darwin"
-      ? `open "${url}"`
-      : process.platform === "win32"
-      ? `start "" "${url}"`
-      : `xdg-open "${url}"`;
-  exec(cmd, () => {});
+  openUrl(url);
 }
 
 // ── OutlookAuth class ────────────────────────────────────────────────────
@@ -213,6 +207,8 @@ export class OutlookAuth {
   async login(
     openBrowser: (url: string) => void | Promise<void> = openBrowserDefault
   ): Promise<{ userEmail: string }> {
+    // Validate before anything listens or launches: the tenant ID is part of the URL.
+    resolveAuthority(this.config.tenantId);
     const verifier = generateCodeVerifier();
     const challenge = generateCodeChallenge(verifier);
     const state = generateState();

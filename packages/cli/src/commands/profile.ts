@@ -1,7 +1,14 @@
 import { buildCommand, buildRouteMap } from "@stricli/core";
-import { ProfileStore } from "@outlook-toolkit/sdk";
+import { ProfileStore, isValidTenantId, TENANT_ID_HELP } from "@outlook-toolkit/sdk";
 import { isInteractive, promptLine } from "../prompt.js";
 import { performLogin } from "./session.js";
+
+function requireValidTenant(tenantId: string): void {
+  if (!isValidTenantId(tenantId)) {
+    console.error(`error: invalid --tenantId (exit code 2). ${TENANT_ID_HELP}`);
+    process.exit(2);
+  }
+}
 
 const addCommand = buildCommand({
   docs: { brief: "Add a named account profile and sign in (for multiple accounts)" },
@@ -15,7 +22,7 @@ const addCommand = buildCommand({
       },
       tenantId: {
         kind: "parsed",
-        brief: "Tenant: consumers (personal), common, or a work/school GUID (default: consumers)",
+        brief: "Tenant: consumers (personal), common, organizations, or a work/school tenant GUID or domain (default: consumers)",
         parse: String,
         optional: true,
       },
@@ -58,6 +65,7 @@ const addCommand = buildCommand({
     }
 
     const tenantId = flags.tenantId ?? "consumers";
+    requireValidTenant(tenantId);
     await new ProfileStore().save(name, { clientId, tenantId });
     console.log(`Profile "${name}" saved.`);
 
@@ -71,7 +79,7 @@ const saveCommand = buildCommand({
   parameters: {
     flags: {
       clientId: { kind: "parsed", brief: "Azure app client ID", parse: String },
-      tenantId: { kind: "parsed", brief: "Tenant ID (consumers, common, or GUID)", parse: String },
+      tenantId: { kind: "parsed", brief: "Tenant ID (consumers, common, organizations, tenant GUID, or tenant domain)", parse: String },
     },
     positional: {
       kind: "tuple",
@@ -79,6 +87,7 @@ const saveCommand = buildCommand({
     },
   },
   async func(this: void, flags: { clientId: string; tenantId: string }, name: string) {
+    requireValidTenant(flags.tenantId);
     const store = new ProfileStore();
     await store.save(name, { clientId: flags.clientId, tenantId: flags.tenantId });
     console.log(`Profile "${name}" saved.`);
