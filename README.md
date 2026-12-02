@@ -163,15 +163,31 @@ outlook mail list --body=full
 outlook mail get <id> --bodyFormat=markdown
 ```
 
-### Configuration via environment (optional)
+### Where configuration comes from
 
-Instead of the guided `outlook login` setup, you can supply credentials through
-the environment or a `.env` file — handy for scripting and CI:
+Recommended, in this order:
 
-```
-OUTLOOK_CLIENT_ID=your-azure-app-client-id
-OUTLOOK_TENANT_ID=consumers
-```
+1. **`outlook login`** (or `outlook profile add`). The Client ID and tenant are
+   saved as a profile, and tokens are stored encrypted with the key in your OS
+   keychain where one is available.
+2. **A `.env` file in the current folder**, for scripting and CI:
+
+   ```
+   OUTLOOK_CLIENT_ID=your-azure-app-client-id
+   OUTLOOK_TENANT_ID=consumers
+   # OUTLOOK_PROFILE=work   # optional: pick a saved profile instead
+   ```
+
+   Only the folder you run `outlook` from is checked (`.env.local`, then
+   `.env`). Parent folders are **not** searched, and only the `OUTLOOK_*` keys
+   above are read. Nothing else in the file (proxy settings, `NODE_*`
+   variables, and so on) has any effect on the standalone binary.
+3. **Exported environment variables** with the same names, for example in your
+   shell profile or an MCP client's `env` block.
+
+If more than one is set, the first match wins: `--profile`, then
+`OUTLOOK_PROFILE`, then `OUTLOOK_CLIENT_ID`/`OUTLOOK_TENANT_ID` (an exported
+variable beats the same key in `.env`), then the saved `default` profile.
 
 `OUTLOOK_TENANT_ID` controls which account types are allowed:
 
@@ -179,7 +195,10 @@ OUTLOOK_TENANT_ID=consumers
 |-------|---------|
 | `consumers` | Personal outlook.com / MSA accounts |
 | `common` | Personal + work/school (multi-tenant) |
-| `<guid>` | A specific Entra ID tenant (work/school only) |
+| `organizations` | Work/school accounts only (any tenant) |
+| `<guid>` or `<name>.onmicrosoft.com` | A specific Entra ID tenant (work/school only) |
+
+Any other value is rejected with exit code 3 before anything is sent or opened.
 
 With those set, `outlook login` skips the prompt and signs you straight in.
 
@@ -194,7 +213,7 @@ Add the MCP server to your Claude Desktop config at `~/Library/Application Suppo
   "mcpServers": {
     "outlook": {
       "command": "bun",
-      "args": ["run", "/absolute/path/to/outlook-toolkit/packages/mcp/src/index.ts"],
+      "args": ["--no-env-file", "run", "/absolute/path/to/outlook-toolkit/packages/mcp/src/index.ts"],
       "env": {
         "OUTLOOK_CLIENT_ID": "your-azure-app-client-id",
         "OUTLOOK_TENANT_ID": "consumers"
@@ -205,6 +224,8 @@ Add the MCP server to your Claude Desktop config at `~/Library/Application Suppo
 ```
 
 Replace `/absolute/path/to/outlook-toolkit` with the actual path on your machine.
+`--no-env-file` stops Bun from loading a `.env` from the server's working folder
+into its environment; keep settings in the `env` block instead.
 
 **Before using MCP tools**, sign in once via the CLI:
 
@@ -248,7 +269,8 @@ outlook mail list --profile=work
 outlook login --profile=work         # re-authenticate a profile
 ```
 
-Set `OUTLOOK_PROFILE=work` to make a profile the default for a shell session.
+Set `OUTLOOK_PROFILE=work` (exported, or in a `.env` in the current folder) to
+make a profile the default.
 (`profile save` is the non-interactive variant — it stores a profile without
 signing in, for scripting.)
 
@@ -259,7 +281,7 @@ For MCP, run separate server instances with different env vars:
   "mcpServers": {
     "outlook-personal": {
       "command": "bun",
-      "args": ["run", "/absolute/path/to/outlook-toolkit/packages/mcp/src/index.ts"],
+      "args": ["--no-env-file", "run", "/absolute/path/to/outlook-toolkit/packages/mcp/src/index.ts"],
       "env": {
         "OUTLOOK_CLIENT_ID": "abc123",
         "OUTLOOK_TENANT_ID": "consumers"
@@ -267,7 +289,7 @@ For MCP, run separate server instances with different env vars:
     },
     "outlook-work": {
       "command": "bun",
-      "args": ["run", "/absolute/path/to/outlook-toolkit/packages/mcp/src/index.ts"],
+      "args": ["--no-env-file", "run", "/absolute/path/to/outlook-toolkit/packages/mcp/src/index.ts"],
       "env": {
         "OUTLOOK_CLIENT_ID": "xyz789",
         "OUTLOOK_TENANT_ID": "<your-tenant-guid>"

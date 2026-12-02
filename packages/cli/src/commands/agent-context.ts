@@ -5,14 +5,16 @@ const AGENT_CONTEXT = {
   cli: "outlook",
   description: "Outlook toolkit — read and write Outlook mail via Microsoft Graph",
   config: {
+    recommended: "Run `outlook login` (saved profile; tokens encrypted, key in the OS keychain where available). Otherwise use a .env in the working folder, or exported variables.",
     env_vars: {
       OUTLOOK_CLIENT_ID: { required: false, description: "Azure app registration client ID (required for non-interactive use if no profile is saved)" },
-      OUTLOOK_TENANT_ID: { required: false, description: "Tenant ID: consumers | common | <guid> (required alongside OUTLOOK_CLIENT_ID)" },
+      OUTLOOK_TENANT_ID: { required: false, description: "Tenant: consumers | common | organizations | <guid> | <name>.onmicrosoft.com (required alongside OUTLOOK_CLIENT_ID). Other values exit 3." },
       OUTLOOK_PROFILE: { required: false, description: "Named profile to activate" },
     },
-    precedence: ["explicit-flag", "env-var", "default-profile", "guided-setup"],
+    dotenv: "The OUTLOOK_* keys may also be set in .env.local or .env in the working folder only. Parent folders are not searched, other keys in the file are ignored, and exported variables win over the file.",
+    precedence: ["explicit-flag", "OUTLOOK_PROFILE", "env-var", "dotenv (working folder)", "default-profile", "guided-setup"],
   },
-  first_run: "Run `outlook login` to sign in. Non-interactive callers must set OUTLOOK_CLIENT_ID and OUTLOOK_TENANT_ID (or `outlook profile save`) first.",
+  first_run: "Run `outlook login` to sign in. Non-interactive callers must set OUTLOOK_CLIENT_ID and OUTLOOK_TENANT_ID (exported, or in ./.env) or save a profile with `outlook profile save` first.",
   commands: {
     login: { brief: "Sign in (guided setup on first run)", flags: { "--profile": "string (optional)" } },
     logout: { brief: "Sign out and clear saved tokens", flags: { "--profile": "string (optional)" } },
@@ -47,7 +49,7 @@ const AGENT_CONTEXT = {
     0: "success",
     1: "network error",
     2: "validation error",
-    3: "config error (missing OUTLOOK_CLIENT_ID or OUTLOOK_TENANT_ID)",
+    3: "config error (missing or invalid OUTLOOK_CLIENT_ID / OUTLOOK_TENANT_ID)",
     4: "not found",
     5: "auth error (run: outlook login)",
     6: "rate limited",

@@ -10,8 +10,13 @@ export class OutlookError extends Error {
 }
 
 export class OutlookConfigError extends OutlookError {
-  constructor(message: string) {
-    super(message, "CONFIG_ERROR");
+  /**
+   * `CONFIG_ERROR` means a setting is missing. `CONFIG_INVALID` means a setting
+   * is present but unsafe or malformed, and callers must not fall back to
+   * another source.
+   */
+  constructor(message: string, code: "CONFIG_ERROR" | "CONFIG_INVALID" = "CONFIG_ERROR") {
+    super(message, code);
     this.name = "OutlookConfigError";
   }
 }

@@ -22,8 +22,9 @@ async function getToken(): Promise<string> {
     config = resolveConfig();
   } catch (err) {
     if (err instanceof OutlookConfigError) {
+      if (err.code === "CONFIG_INVALID") throw new Error(err.message);
       throw new Error(
-        "Outlook not configured. Set OUTLOOK_CLIENT_ID and OUTLOOK_TENANT_ID environment variables."
+        "Outlook not configured. Run `outlook login` in a terminal (recommended), or set OUTLOOK_CLIENT_ID and OUTLOOK_TENANT_ID in this server's env block or in a .env file in its working folder."
       );
     }
     throw err;
