@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "bun run src/bin.ts",
     "build": "bun build ./src/bin.ts --outdir ./dist --target node",
-    "build:binary": "bun build ./src/bin.ts --compile --minify --sourcemap --outfile ./dist/outlook",
+    "build:binary": "bun build ./src/bin.ts --compile --no-compile-autoload-bunfig --minify --sourcemap --outfile ./dist/outlook",
     "test": "bun test",
     "lint": "tsc --noEmit"
   },
