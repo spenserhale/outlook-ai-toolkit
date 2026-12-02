@@ -227,13 +227,18 @@ Replace `/absolute/path/to/outlook-toolkit` with the actual path on your machine
 `--no-env-file` stops Bun from loading a `.env` from the server's working folder
 into its environment; keep settings in the `env` block instead.
 
-**Before using MCP tools**, sign in once via the CLI:
+**Before using MCP tools**, sign in once via the CLI with the same values as
+the server's `env` block:
 
 ```sh
-outlook login
+OUTLOOK_CLIENT_ID=your-azure-app-client-id OUTLOOK_TENANT_ID=consumers outlook login
 ```
 
-The MCP server reads the saved tokens — it cannot open a browser itself. If a tool reports "not authenticated", run `outlook login` from the CLI and try again.
+The MCP server reads only its `env` block (or a `.env` in its working folder),
+not the CLI's saved profiles, and looks up tokens by that Client ID. A plain
+`outlook login` saves tokens under your `default` profile, which the server
+does not see. The server cannot open a browser itself; if a tool reports "not
+authenticated", run the command above and try again.
 
 ### Available MCP tools
 

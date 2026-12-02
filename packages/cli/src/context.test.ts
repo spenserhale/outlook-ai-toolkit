@@ -98,6 +98,12 @@ describe("loadContext", () => {
       expect(await loadContext(undefined, store)).toBeNull();
     });
 
+    it("stops on an invalid .env tenant even without a client ID", async () => {
+      await store.save(DEFAULT_PROFILE, { clientId: "cid-default", tenantId: "consumers" });
+      writeFileSync(join(work, ".env"), "OUTLOOK_TENANT_ID=$(touch /tmp/x)\n");
+      await expect(loadContext(undefined, store)).rejects.toBeInstanceOf(OutlookConfigError);
+    });
+
     it("stops on an invalid .env tenant instead of falling back to the default profile", async () => {
       await store.save(DEFAULT_PROFILE, { clientId: "cid-default", tenantId: "consumers" });
       writeFileSync(join(work, ".env"), "OUTLOOK_CLIENT_ID=abc\nOUTLOOK_TENANT_ID=$(touch /tmp/x)\n");

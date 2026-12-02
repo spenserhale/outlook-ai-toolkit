@@ -195,6 +195,72 @@ describe("dotenv lookup", () => {
     expect(e.message).not.toContain("touch");
   });
 
+  it("rejects an invalid .env tenant even when the client ID is missing", async () => {
+    await write(child, ".env", "OUTLOOK_TENANT_ID=$(touch /tmp/pwned)\n");
+    let err: unknown;
+    try {
+      resolveConfig({}, child);
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(OutlookConfigError);
+    expect((err as OutlookConfigError).code).toBe("CONFIG_INVALID");
+  });
+
+  it("still reports a missing client ID as CONFIG_ERROR when the tenant is valid", async () => {
+    await write(child, ".env", "OUTLOOK_TENANT_ID=consumers\n");
+    let err: unknown;
+    try {
+      resolveConfig({}, child);
+    } catch (e) {
+      err = e;
+    }
+    expect((err as OutlookConfigError).code).toBe("CONFIG_ERROR");
+  });
+
+  it("resolves exported values when the working-folder .env cannot be read", async () => {
+    const { chmodSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    await write(child, ".env", "OUTLOOK_CLIENT_ID=from-file\n");
+    chmodSync(join(child, ".env"), 0o000);
+    process.env.OUTLOOK_CLIENT_ID = "from-env";
+    process.env.OUTLOOK_TENANT_ID = "consumers";
+    try {
+      expect(resolveConfig({}, child)).toEqual({ clientId: "from-env", tenantId: "consumers" });
+    } finally {
+      chmodSync(join(child, ".env"), 0o600);
+    }
+  });
+
+  it("reports an unreadable .env as CONFIG_INVALID naming the file when nothing is exported", async () => {
+    const { chmodSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const file = join(child, ".env");
+    await write(child, ".env", "OUTLOOK_CLIENT_ID=from-file\n");
+    chmodSync(file, 0o000);
+    let err: unknown;
+    try {
+      resolveConfig({}, child);
+    } catch (e) {
+      err = e;
+    } finally {
+      chmodSync(file, 0o600);
+    }
+    expect((err as OutlookConfigError).code).toBe("CONFIG_INVALID");
+    expect((err as OutlookConfigError).message).toContain(file);
+  });
+
+  it("ignores a directory named .env", async () => {
+    const { mkdirSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    mkdirSync(join(child, ".env"));
+    process.env.OUTLOOK_CLIENT_ID = "from-env";
+    process.env.OUTLOOK_TENANT_ID = "consumers";
+    expect(resolveConfig({}, child).clientId).toBe("from-env");
+    delete process.env.OUTLOOK_CLIENT_ID;
+    expect(() => resolveConfig({}, child)).toThrow(OutlookConfigError);
+  });
+
   it("attributes an exported value equal to the file's value to the file (bun run copies .env)", async () => {
     const { readSetting } = await import("../src/config.js");
     const { join } = await import("node:path");

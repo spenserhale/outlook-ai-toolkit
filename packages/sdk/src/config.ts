@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { OutlookConfigSchema, type OutlookConfig } from "./types.js";
 import { OutlookConfigError } from "./errors.js";
@@ -68,9 +68,25 @@ function parseEnvLine(line: string): [string, string] | null {
 }
 
 function readDotenvFile(filePath: string, key: string): string | undefined {
-  if (!existsSync(filePath)) return undefined;
+  let isFile: boolean;
+  try {
+    isFile = statSync(filePath).isFile();
+  } catch {
+    return undefined; // missing
+  }
+  if (!isFile) return undefined; // e.g. a directory named .env is not a dotenv file
+  let text: string;
+  try {
+    text = readFileSync(filePath, "utf8");
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code ?? "read error";
+    throw new OutlookConfigError(
+      `Could not read ${filePath} (${code}). Fix its permissions, remove it, or export the settings instead.`,
+      "CONFIG_INVALID"
+    );
+  }
   let found: string | undefined;
-  for (const line of readFileSync(filePath, "utf8").split(/\r?\n/)) {
+  for (const line of text.split(/\r?\n/)) {
     const parsed = parseEnvLine(line);
     if (parsed && parsed[0] === key) found = parsed[1];
   }
@@ -111,13 +127,20 @@ export function readLocalDotenv(key: DotenvKey, cwd: string = process.cwd()): Se
  * standalone binary is built with dotenv autoloading off).
  */
 export function readSetting(key: DotenvKey, cwd: string = process.cwd()): Setting | undefined {
-  const fromFile = readLocalDotenv(key, cwd);
   const exported = process.env[key];
   if (exported !== undefined && exported !== "") {
+    // The file is only consulted here to attribute the value; an unreadable
+    // file must not stop an exported value from resolving.
+    let fromFile: Setting | undefined;
+    try {
+      fromFile = readLocalDotenv(key, cwd);
+    } catch {
+      fromFile = undefined;
+    }
     if (fromFile && fromFile.value === exported) return fromFile;
     return { value: exported, source: { kind: "environment" } };
   }
-  return fromFile;
+  return readLocalDotenv(key, cwd);
 }
 
 export function describeSource(key: string, source: SettingSource): string {
@@ -144,6 +167,19 @@ export function resolveConfig(
       ? { value: overrides.tenantId, source: { kind: "argument" } }
       : readSetting("OUTLOOK_TENANT_ID", cwd);
 
+  // Check the tenant first: a present-but-invalid tenant must stop here even
+  // when the client ID is missing, so callers never fall back to another account.
+  if (tenantId && tenantId.value !== "" && !isValidTenantId(tenantId.value)) {
+    const what =
+      tenantId.source.kind === "argument"
+        ? "The tenant ID"
+        : describeSource("OUTLOOK_TENANT_ID", tenantId.source);
+    throw new OutlookConfigError(
+      `${what} is not a valid tenant ID, so nothing was sent. ${TENANT_ID_HELP}`,
+      "CONFIG_INVALID"
+    );
+  }
+
   const result = OutlookConfigSchema.safeParse({
     clientId: clientId?.value ?? "",
     tenantId: tenantId?.value ?? "",
@@ -152,17 +188,6 @@ export function resolveConfig(
     const missing = result.error.errors.map((e) => e.message).join("; ");
     throw new OutlookConfigError(
       `${missing}. Set OUTLOOK_CLIENT_ID and OUTLOOK_TENANT_ID.`
-    );
-  }
-
-  if (tenantId && !isValidTenantId(tenantId.value)) {
-    const what =
-      tenantId.source.kind === "argument"
-        ? "The tenant ID"
-        : describeSource("OUTLOOK_TENANT_ID", tenantId.source);
-    throw new OutlookConfigError(
-      `${what} is not a valid tenant ID, so nothing was sent. ${TENANT_ID_HELP}`,
-      "CONFIG_INVALID"
     );
   }
   return result.data;

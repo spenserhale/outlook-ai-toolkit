@@ -9,6 +9,10 @@
 #   connection. `outlook upgrade --check` makes one HTTPS request, so a loaded
 #   .env shows up as a connection to the listener. The request's own result
 #   (offline, rate-limited, ...) does not matter.
+#
+# So that a binary that fails to start can't pass vacuously, `--version` must
+# succeed, and a control run in a clean folder with HTTPS_PROXY exported must
+# reach the listener (proving the probe request is actually made).
 
 set -eu
 
@@ -81,13 +85,23 @@ http_proxy=http://127.0.0.1:$port
 NODE_TLS_REJECT_UNAUTHORIZED=0
 ENV
 
-run() {
-  (cd "$hostile" && env -u HTTPS_PROXY -u HTTP_PROXY -u https_proxy -u http_proxy \
-    timeout 60 "$work/outlook" "$@" >/dev/null 2>&1) || true
-}
+hostile_log="$work/hostile-output"
+control_log="$work/control-output"
 
-run --version
-run upgrade --check
+# Hostile folder, nothing exported: neither file may take effect.
+(cd "$hostile" && env -u HTTPS_PROXY -u HTTP_PROXY -u https_proxy -u http_proxy \
+  timeout 60 "$work/outlook" --version) > "$hostile_log" 2>&1 || {
+  echo "FAIL: \`outlook --version\` did not succeed, so the probes cannot be trusted:" >&2
+  sed 's/^/  /' "$hostile_log" >&2
+  exit 1
+}
+if ! grep -q '[0-9]' "$hostile_log"; then
+  echo "FAIL: \`outlook --version\` printed no version:" >&2
+  sed 's/^/  /' "$hostile_log" >&2
+  exit 1
+fi
+(cd "$hostile" && env -u HTTPS_PROXY -u HTTP_PROXY -u https_proxy -u http_proxy \
+  timeout 60 "$work/outlook" upgrade --check) >> "$hostile_log" 2>&1 || true
 
 failed=0
 if [ -e "$marker" ]; then
@@ -99,5 +113,24 @@ if [ -s "$proxy_log" ]; then
   sed 's/^/  /' "$proxy_log" >&2
   failed=1
 fi
-if [ "$failed" -ne 0 ]; then exit 1; fi
+if [ "$failed" -ne 0 ]; then
+  echo "Binary output:" >&2
+  sed 's/^/  /' "$hostile_log" >&2
+  exit 1
+fi
+
+# Control: clean folder, proxy exported. The request must reach the listener,
+# otherwise the .env probe above proved nothing.
+clean="$work/clean"
+mkdir -p "$clean"
+(cd "$clean" && HTTPS_PROXY="http://127.0.0.1:$port" HTTP_PROXY="http://127.0.0.1:$port" \
+  https_proxy="http://127.0.0.1:$port" http_proxy="http://127.0.0.1:$port" \
+  timeout 60 "$work/outlook" upgrade --check) > "$control_log" 2>&1 || true
+if [ ! -s "$proxy_log" ]; then
+  echo "FAIL: control run with HTTPS_PROXY exported never reached the listener," >&2
+  echo "so the .env probe cannot be trusted. Binary output:" >&2
+  sed 's/^/  /' "$control_log" >&2
+  exit 1
+fi
+
 echo "OK: a hostile bunfig.toml and .env in the working folder had no effect"
