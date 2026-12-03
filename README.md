@@ -45,6 +45,8 @@ Available binaries: `outlook-linux-{x64,arm64}`, `outlook-darwin-{x64,arm64}`,
 `outlook-windows-x64.exe`. A `.sha256` sits next to each one; an aggregated
 `SHASUMS256.txt` is attached to the release.
 
+The release workflow signs and notarizes both macOS binaries.
+
 After install, run `outlook --help` or `outlook agent-context --json` to see
 every command. Use `outlook` directly instead of `bun run dev:cli --` in the
 examples below (e.g. `outlook mail list`, `outlook login`).
